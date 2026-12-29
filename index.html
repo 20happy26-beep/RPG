@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>환장 온라인 RPG v1.0.0 — 2.5D 멀티 전직소</title>
+  <meta name="description" content="환장 온라인 RPG v1.0.0 — 2.5D 아이소메트릭 멀티 온라인 RPG. 12곳의 전직소, 13개 병맛 직업, 미용실·낚시터·만물상·순환버스·320명 NPC가 있는 50×50km 환장 월드!">
+  <meta name="theme-color" content="#141230">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141230'/%3E%3Ctext x='32' y='46' font-size='36' text-anchor='middle'%3E%E2%9A%94%EF%B8%8F%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css?v=100">
+</head>
+<body>
+<div id="app">
+  <canvas id="game" aria-label="환장 온라인 RPG 2.5D 게임 화면"></canvas>
+
+  <div id="hud">
+    <!-- 좌상단 프로필 · 마을/km · 퀘스트 -->
+    <div id="topLeft">
+      <div id="profileChip">
+        <div id="avatar"><span id="avatarIcon">🛋️</span></div>
+        <div id="profileInfo">
+          <div id="nameRow">
+            <b id="pName">백수</b>
+            <span id="pJob" class="jobBadge">백수</span>
+            <span id="maxBadge" hidden>MAX</span>
+          </div>
+          <div id="lvRow">
+            <span class="lvBadge">Lv.<b id="pLv">1</b><small> / 100</small></span>
+            <span id="pCoins">🪙 0</span>
+          </div>
+          <div class="bar hp"><i id="hpFill"></i><span id="hpText">90 / 90</span></div>
+          <div class="bar exp"><i id="expFill"></i><span id="expText">0 / 20</span></div>
+        </div>
+      </div>
+      <div id="townChip" title="현재 마을과 50×50km 좌표">
+        <span id="townEmoji">🏙️</span><b id="townName">환장 광장</b>
+        <span class="sep">·</span>
+        <span id="kmText">0.0, 0.0 km</span>
+      </div>
+      <button id="questPill" hidden>
+        <span class="q-ico">📜</span>
+        <span class="q-body">
+          <b id="questTitle">전직관에게 말을 걸어보세요</b>
+          <small id="questSub">마을 곳곳의 전직소를 찾아가 보자!</small>
+        </span>
+      </button>
+    </div>
+
+    <!-- 우상단 -->
+    <div id="topRight">
+      <div id="onlineChip" title="실시간 접속자 · 서버 상태"><span id="netDot" class="dot"></span><span>온라인 <b id="onlineN">1</b>명</span></div>
+      <button id="btnChat" class="icon-btn" title="채팅" aria-label="채팅">💬<i id="chatUnread" hidden></i></button>
+      <button id="btnBag" class="icon-btn" title="가방" aria-label="가방">🎒</button>
+      <button id="btnCodex" class="icon-btn" title="직업 도감" aria-label="직업 도감">📖</button>
+      <button id="btnRank" class="icon-btn" title="랭킹" aria-label="랭킹">🏆</button>
+      <button id="btnSettings" class="icon-btn" title="설정" aria-label="설정">⚙️</button>
+    </div>
+
+    <!-- 월드 보스 체력바 -->
+    <div id="bossBar" hidden>
+      <div class="boss-name">👑 환장 슬라임 킹 <span>Lv.20</span></div>
+      <div class="boss-hp"><i id="bossHpFill"></i></div>
+    </div>
+
+    <div id="bannerLayer"></div>
+    <div id="toastLayer"></div>
+
+    <!-- 채팅 -->
+    <div id="chatPanel" class="collapsed">
+      <div id="chatHead">
+        <span>💬 광장 채팅</span>
+        <button id="chatToggle" type="button" aria-label="채팅 접기/펼치기">▴</button>
+      </div>
+      <div id="chatLog"></div>
+      <form id="chatForm" autocomplete="off">
+        <input id="chatInput" maxlength="60" placeholder="메시지 입력..." aria-label="채팅 입력" />
+        <button type="submit">전송</button>
+      </form>
+    </div>
+
+    <!-- 하단 액션 -->
+    <div id="actionBar">
+      <button id="potionBtn" class="mini-btn" title="포션 사용 (P)">🧪<b id="potionCount">0</b></button>
+      <button id="autoBtn" class="mini-btn on" title="자동 전투 ON/OFF">자동</button>
+      <button id="atkBtn" class="big-btn" title="공격 (Space)" aria-label="공격">⚔️</button>
+      <button id="skillBtn" class="big-btn skill" title="스킬 (Q)" aria-label="스킬">
+        <span id="skillIcon">👊</span>
+        <span id="skillName">난타</span>
+        <span id="skillMask"></span>
+        <span id="skillCdText"></span>
+        <span class="q-key">Q</span>
+      </button>
+    </div>
+
+    <button id="ctxBtn" hidden><span id="ctxIcon">💬</span><span id="ctxText">대화</span><b>E</b></button>
+    <div id="hintBar">WASD 이동 · Space 공격 · Q 스킬 · E 대화 · 🎒 가방</div>
+    <div id="joy"><div id="joyKnob"></div></div>
+
+    <!-- 버스 이동 연출 -->
+    <div id="rideOverlay" hidden>
+      <div class="ride-bus">🚌</div>
+      <div class="ride-title">다음 정류장 이동 중...</div>
+      <div class="ride-dest" id="rideDest">→ 환장 광장</div>
+      <div class="ride-bar"><i id="rideFill"></i></div>
+    </div>
+    <div id="hurtFlash"></div>
+  </div>
+
+  <div id="modalRoot" hidden>
+    <div id="modalCard" role="dialog" aria-modal="true"></div>
+  </div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/jobs.js"></script>
+<script src="js/art.js"></script>
+<script src="js/net.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
