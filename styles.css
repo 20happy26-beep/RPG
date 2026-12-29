@@ -643,3 +643,45 @@ input { font-family: inherit; user-select: text; -webkit-user-select: text; }
   #onlineChip span:nth-child(2) b { font-size: 11px; }
   #onlineChip b::after { content: '명'; }
 }
+
+
+/* ===== v1.1.0 — ⛰️ 사냥터 25 · 📜 이장 퀘스트 ===== */
+#huntPill {
+  display: flex; align-items: center; gap: 8px; text-align: left; width: 100%;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(74, 222, 128, 0.18));
+  border: 2px solid rgba(125, 211, 252, 0.7); border-radius: 14px; padding: 5px 10px; color: #fff;
+  cursor: pointer; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+}
+#huntPill:active { transform: scale(0.98); }
+#huntPill .h-ico { font-size: 18px; }
+#huntPill .h-body { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+#huntPill b { font-size: 12.5px; white-space: nowrap; }
+#huntPill small { font-size: 10.5px; color: #bae6fd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#questPill { cursor: pointer; }
+
+.hunt-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding: 8px 11px;
+  background: rgba(56, 189, 248, 0.12); border: 1.5px solid rgba(125, 211, 252, 0.45); border-radius: 12px; font-size: 12.5px; line-height: 1.45; }
+.hunt-head b { color: #7dd3fc; }
+.hunt-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; max-height: 52vh; overflow-y: auto; padding-right: 2px; }
+.hunt-row { display: flex; align-items: center; gap: 9px; padding: 7px 9px; border-radius: 12px;
+  background: rgba(255, 255, 255, 0.055); border: 1.5px solid rgba(255, 255, 255, 0.12); }
+.hunt-row.cur { border-color: #fde047; background: rgba(253, 224, 71, 0.11); }
+.hunt-no { width: 26px; height: 26px; flex: none; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+  font-weight: 900; font-size: 12px; background: rgba(15, 23, 42, 0.75); color: #e2e8f0; }
+.hunt-row.cur .hunt-no { background: #fde047; color: #713f12; }
+.hunt-info { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.hunt-info b { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hunt-info small { font-size: 10.5px; color: var(--txt-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hunt-lv { flex: none; font-size: 11px; font-weight: 800; padding: 3px 7px; border-radius: 999px; white-space: nowrap; border: 1.5px solid transparent; }
+.hunt-lv.good { color: #86efac; background: rgba(34, 197, 94, 0.18); border-color: rgba(74, 222, 128, 0.55); }
+.hunt-lv.warn { color: #fdba74; background: rgba(249, 115, 22, 0.18); border-color: rgba(251, 146, 60, 0.6); }
+.hunt-lv.bad { color: #fca5a5; background: rgba(239, 68, 68, 0.18); border-color: rgba(248, 113, 113, 0.6); }
+.hunt-go { flex: none; }
+.hunt-cur-tag { font-size: 10.5px; font-weight: 800; color: #fde047; }
+.badge-gold { display: inline-block; padding: 1px 7px; border-radius: 999px; background: rgba(253, 224, 71, 0.2);
+  border: 1px solid rgba(253, 224, 71, 0.55); color: #fde047; font-size: 11px; font-weight: 800; }
+@media (max-width: 760px) {
+  .hunt-list { max-height: 46vh; }
+  .hunt-info b { font-size: 12.5px; }
+  .hunt-lv { font-size: 10px; padding: 2px 5px; }
+}

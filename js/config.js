@@ -1,5 +1,5 @@
 /* =========================================================
-   환장 온라인 RPG v1.0.0 — config.js
+   환장 온라인 RPG v1.1.0 — config.js
    전역 상수 · 월드 좌표 · 몬스터/아이템/물고기 · 유틸
    (좌표계: 아이소메트릭 화면 픽셀 공간, x→오른쪽, y→아래)
    ========================================================= */
@@ -8,7 +8,7 @@
   const HJ = (window.HJ = window.HJ || {});
 
   HJ.CONFIG = {
-    version: '1.0.0',
+    version: '1.1.0',
     name: '환장 온라인 RPG',
     supabaseUrl: 'https://frhsukyolibmrhpwfqph.supabase.co',
     supabaseKey: 'sb_publishable_RWc22i3RWykSUfsuPa8dqw_KYEoA6m8',
@@ -21,6 +21,89 @@
   HJ.WORLD = { w: 3800, h: 2000, cx: 1900, cy: 1000 };
   HJ.PLAZA = { x: 1900, y: 1000, rx: 370, ry: 185 };
   HJ.CAMPFIRE = { x: 1900, y: 1000, r: 30 };
+
+  /* ⛰️ 산 속 사냥터 25군데 (Lv.1~6 → Lv.95~100) */
+  HJ.HUNT_ZONES = [
+    { id: 1,  name: '산기슭 슬라임 언덕',   mob: '슬라임',        lvMin: 1,  lvMax: 6,   icon: '🟢' },
+    { id: 2,  name: '도토리 다람쥐 숲',     mob: '도토리 다람쥐', lvMin: 4,  lvMax: 10,  icon: '🐿️' },
+    { id: 3,  name: '들개 바위길',          mob: '들개',          lvMin: 8,  lvMax: 14,  icon: '🐕' },
+    { id: 4,  name: '버섯 군락지',          mob: '독버섯 괴물',   lvMin: 12, lvMax: 18,  icon: '🍄' },
+    { id: 5,  name: '고블린 약수터',        mob: '약수터 고블린', lvMin: 16, lvMax: 22,  icon: '👺' },
+    { id: 6,  name: '뚝배기 웅덩이',        mob: '뚝배기 요괴',   lvMin: 20, lvMax: 27,  icon: '🍲' },
+    { id: 7,  name: '멧돼지 감자밭',        mob: '멧돼지',        lvMin: 24, lvMax: 31,  icon: '🐗' },
+    { id: 8,  name: '까마귀 짚신 고개',     mob: '까마귀',        lvMin: 28, lvMax: 35,  icon: '🐦‍⬛' },
+    { id: 9,  name: '분노의 닭장터',        mob: '쌍두 닭',       lvMin: 32, lvMax: 39,  icon: '🐓' },
+    { id: 10, name: '이끼 골렘 계곡',       mob: '이끼 골렘',     lvMin: 36, lvMax: 43,  icon: '🪨' },
+    { id: 11, name: '소금 뿌린 숯가마',     mob: '숯가마 귀신',   lvMin: 40, lvMax: 47,  icon: '🔥' },
+    { id: 12, name: '얼음 박하 동굴',       mob: '박하 박쥐',     lvMin: 44, lvMax: 52,  icon: '🧊' },
+    { id: 13, name: '번개 장어 개울',       mob: '번개 장어',     lvMin: 48, lvMax: 56,  icon: '⚡' },
+    { id: 14, name: '산적 김칫독 소굴',     mob: '김칫독 산적',   lvMin: 52, lvMax: 60,  icon: '🥬' },
+    { id: 15, name: '유령 수련원터',        mob: '수련 유령',     lvMin: 57, lvMax: 64,  icon: '👻' },
+    { id: 16, name: '화산 고추밭',          mob: '불고추',        lvMin: 61, lvMax: 68,  icon: '🌶️' },
+    { id: 17, name: '철갑 멧새 능선',       mob: '철갑 멧새',     lvMin: 65, lvMax: 73,  icon: '🛡️' },
+    { id: 18, name: '폭풍 봉황 바위',       mob: '폭풍 봉황',     lvMin: 69, lvMax: 77,  icon: '🌪️' },
+    { id: 19, name: '지옥 매운탕 폭포',     mob: '매운탕 수룡',   lvMin: 73, lvMax: 81,  icon: '🌊' },
+    { id: 20, name: '서리 거인 빙벽',       mob: '서리 거인',     lvMin: 78, lvMax: 85,  icon: '❄️' },
+    { id: 21, name: '맹독 두꺼비 늪',       mob: '맹독 두꺼비',   lvMin: 82, lvMax: 89,  icon: '🐸' },
+    { id: 22, name: '천둥 용암 굴',         mob: '용암 도마뱀',   lvMin: 86, lvMax: 92,  icon: '🌋' },
+    { id: 23, name: '심연 뚝배기 제단',     mob: '심연 뚝배기',   lvMin: 89, lvMax: 95,  icon: '🕳️' },
+    { id: 24, name: '환장 균열 절벽',       mob: '균열 귀수',     lvMin: 92, lvMax: 98,  icon: '💠' },
+    { id: 25, name: '환장 정상 신역',       mob: '환장 신수',     lvMin: 95, lvMax: 100, icon: '👑' },
+  ];
+  HJ.huntZoneOf = function (id) { return HJ.HUNT_ZONES[U_clamp(Number(id) || 1, 1, HJ.HUNT_ZONES.length) - 1]; };
+  function U_clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  /* 활성 사냥터의 스케일 몬스터 정의 */
+  HJ.huntDef = function (z) {
+    const lv = z.lvMax;
+    return {
+      id: 'hunt_' + z.id, name: z.mob, lv: lv,
+      hp: Math.round(18 + lv * 9 * (1 + lv * 0.03)),
+      atk: Math.round(4 + lv * 1.05),
+      exp: Math.round(10 + lv * 7 + lv * lv * 0.9),
+      coins: Math.round(6 + lv * 5 + lv * lv * 0.35),
+      speed: 48 + Math.min(32, lv * 0.34), aggro: 150 + Math.min(70, lv * 0.6),
+      range: 44, radius: 20 + Math.min(12, lv * 0.08), respawn: 6, boss: false,
+      hunt: true, zoneId: z.id,
+    };
+  };
+  /* 플레이어 레벨 대비 사냥터 안전도: good(적합) / warn(주의) / bad(고위험) */
+  HJ.huntFit = function (z, lv) {
+    if (lv >= z.lvMin) return 'good';
+    if (lv >= z.lvMin - 5) return 'warn';
+    return 'bad';
+  };
+
+  /* 📜 시작의 마을 이장 메인 퀘스트 체인 (5단계 + 반복) */
+  HJ.MAIN_QUESTS = [
+    { id: 'q1', title: '아무 몬스터 3마리 처치',                 desc: '어디든 좋으니 몬스터 3마리를 잡아 오게.',                    kind: 'killAny', count: 3,  reward: { exp: 120, coins: 150 } },
+    { id: 'q2', title: '산 속 초보 사냥터(Lv.1~6)에서 5마리 처치', desc: '⛰️ 사냥터 25에서 #1 산기슭 슬라임 언덕(Lv.1~6)에 입장해 5마리를 잡아 오게.', kind: 'hunt1', count: 5, reward: { exp: 260, coins: 300 } },
+    { id: 'q3', title: '첫 전직 완료하기',                        desc: '마을 곳곳의 전직소에서 첫 직업을 얻어 오게.',                  kind: 'job',    count: 1,  reward: { exp: 450, coins: 600 } },
+    { id: 'q4', title: '낚시 1회 성공',                           desc: '환장 낚시터 부두 끝에서 물고기를 한 마리 낚아 올리게.',          kind: 'fish',   count: 1,  reward: { exp: 700, coins: 900 } },
+    { id: 'q5', title: '사냥터 몬스터 10마리 처치',                desc: '산 속 사냥터에서 몬스터 10마리를 처치해 오게.',                kind: 'huntAny', count: 10, reward: { exp: 1600, coins: 2200 } },
+    { id: 'q6', title: '이장의 무한 심부름 — 몬스터 10마리 처치',   desc: '이장은 쉬지 못한다... 아무 몬스터 10마리 처치.',               kind: 'killAny', count: 10, loop: true, reward: { exp: 800, coins: 1000 } },
+  ];
+
+  /* 이장이 부르는 엉뚱한 닉네임 (닉네임 왜곡) */
+  HJ.NICK_ALIASES = {
+    '솧툌춋': ['소떡소떡', '솥뚜껑', '소고기뭇국'],
+  };
+  HJ.distortName = function (name, salt) {
+    const n = String(name || '백수').trim() || '백수';
+    const table = HJ.NICK_ALIASES[n];
+    if (table) return table[((salt || 0) % table.length + table.length) % table.length];
+    const pool = ['소', '떡', '뚜', '껑', '고', '기', '뭇', '국', '환', '장', '삐', '리', '봉', '순', '감', '자', '두', '부', '깍', '두기', '호', '떡'];
+    let h = 0;
+    for (let i = 0; i < n.length; i++) h = (Math.imul(h, 31) + n.charCodeAt(i)) >>> 0;
+    h = (h + (salt || 0) * 97) >>> 0;
+    const len = Math.max(2, Math.min(4, n.length + 1));
+    let out = '';
+    for (let i = 0; i < len; i++) {
+      h = (Math.imul(h, 1103515245) + 12345) >>> 0;
+      out += pool[(h >>> 8) % pool.length];
+    }
+    if (out === n) out = '뚝배기' + out.slice(-1);
+    return out;
+  };
 
   /* 사냥터 3곳 */
   HJ.ZONES = {
@@ -39,8 +122,7 @@
 
   /* 사냥터별 스폰 배치 */
   HJ.SPAWNS = [
-    { zone: 'slime',  kind: 'slime',    n: 10 },
-    { zone: 'slime',  kind: 'bugslime', n: 3 },
+    /* 슬라임 들판은 ⛰️ 활성 산 속 사냥터(slime zone)로 사용 — spawnHuntMonsters()가 동적 스폰 */
     { zone: 'goblin', kind: 'goblin',   n: 8 },
     { zone: 'goblin', kind: 'bugslime', n: 3 },
   ];

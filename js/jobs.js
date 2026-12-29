@@ -322,6 +322,11 @@
     id: 'busdriver', type: 'bus', name: '김기사', icon: '🚌', x: 2180, y: 1150, facing: -1,
     look: { body: '#166534', trim: '#fde047', pants: '#14532d', hair: '#1f2937', hat: 'cap', skin: '#ffd9b3', mustache: true },
   });
+  /* 📜 시작의 마을 이장 — 플레이어 스폰 바로 옆 (환장 광장) */
+  HJ.NPCS.push({
+    id: 'chief', type: 'chief', name: '시작의 마을 이장', icon: '📜', x: 1984, y: 1108, facing: -1,
+    look: { body: '#facc15', trim: '#7c2d12', pants: '#78350f', hair: '#e5e7eb', hat: 'hat', skin: '#ffd9b3', mustache: true, beard: true },
+  });
   HJ.MERCHANT_STALL = { x: 1700, y: 928, hw: 74 };
 
   /* -------------------- 상점 · 장비 · 소비템 · 전리품 -------------------- */

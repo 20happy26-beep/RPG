@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <title>환장 온라인 RPG v1.0.0 — 2.5D 멀티 전직소</title>
-  <meta name="description" content="환장 온라인 RPG v1.0.0 — 2.5D 아이소메트릭 멀티 온라인 RPG. 12곳의 전직소, 13개 병맛 직업, 미용실·낚시터·만물상·순환버스·320명 NPC가 있는 50×50km 환장 월드!">
+  <title>환장 온라인 RPG v1.1.0 — 2.5D 멀티 전직소 · 이장 퀘스트 · 사냥터 25</title>
+  <meta name="description" content="환장 온라인 RPG v1.1.0 — 2.5D 아이소메트릭 멀티 온라인 RPG. 시작의 마을 이장 메인 퀘스트, 산 속 사냥터 25군데(Lv.1~6~100), 12곳의 전직소, 13개 병맛 직업, 미용실·낚시터·만물상·순환버스·320명 NPC가 있는 50×50km 환장 월드!">
   <meta name="theme-color" content="#141230">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141230'/%3E%3Ctext x='32' y='46' font-size='36' text-anchor='middle'%3E%E2%9A%94%EF%B8%8F%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=100">
+  <link rel="stylesheet" href="styles.css?v=110">
 </head>
 <body>
 <div id="app">
@@ -37,6 +37,10 @@
         <span class="sep">·</span>
         <span id="kmText">0.0, 0.0 km</span>
       </div>
+      <button id="huntPill" type="button" title="산 속 사냥터 25군데 (Lv.1~6 ~ Lv.95~100)">
+        <span class="h-ico">⛰️</span>
+        <span class="h-body"><b>사냥터 25</b><small id="huntNow">#1 Lv.1~6</small></span>
+      </button>
       <button id="questPill" hidden>
         <span class="q-ico">📜</span>
         <span class="q-body">
@@ -93,7 +97,7 @@
     </div>
 
     <button id="ctxBtn" hidden><span id="ctxIcon">💬</span><span id="ctxText">대화</span><b>E</b></button>
-    <div id="hintBar">WASD 이동 · Space 공격 · Q 스킬 · E 대화 · 🎒 가방</div>
+    <div id="hintBar">WASD 이동 · Space 공격 · Q 스킬 · E 대화 · ⛰️ 사냥터 25</div>
     <div id="joy"><div id="joyKnob"></div></div>
 
     <!-- 버스 이동 연출 -->
@@ -111,11 +115,11 @@
   </div>
 </div>
 
-<script src="js/config.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/jobs.js"></script>
-<script src="js/art.js"></script>
-<script src="js/net.js"></script>
-<script src="js/game.js"></script>
+<script src="js/config.js?v=110"></script>
+<script src="js/audio.js?v=110"></script>
+<script src="js/jobs.js?v=110"></script>
+<script src="js/art.js?v=110"></script>
+<script src="js/net.js?v=110"></script>
+<script src="js/game.js?v=110"></script>
 </body>
 </html>

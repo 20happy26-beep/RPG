@@ -1,5 +1,5 @@
 /* =========================================================
-   환장 온라인 RPG v1.0.0 — game.js
+   환장 온라인 RPG v1.1.0 — game.js
    상태 · 저장 · 월드 · 전투 · 스킬 · 퀘스트 · 렌더 루프
    (UI · 모달 · 상점 · 낚시 · 미용실 · 버스 · 네트워크는 파일后半)
    ========================================================= */
@@ -71,6 +71,7 @@
     rankRows: null,
     rankLoading: false,
     fishLegendary: false,
+    activeHunt: 1,              // ⛰️ 활성 산 속 사냥터 (1..25)
   };
 
   /* =========================================================
@@ -127,6 +128,8 @@
       x: W.cx, y: W.cy + 120, facing: 1,
       town: 0,
       quest: null,          // { hallId, n, count, kind, target, ready }
+      mainQuest: { idx: 0, n: 0, ready: false, visited1: false }, // 📜 시작의 마을 이장 메인 퀘스트
+      huntZone: 1,          // ⛰️ 마지막으로 입장한 산 속 사냥터 번호
       cleared: {},          // jobId -> true
       inv: {},              // itemId -> count
       caught: {},           // fishId -> count (도감)
@@ -248,7 +251,7 @@
       D.push({ type: 'reed', x: Math.round(PD.x + Math.cos(a) * rx), y: Math.round(PD.y + Math.sin(a) * ry), seed: i });
     }
     // 안내판들
-    D.push({ type: 'sign', x: 1470, y: 1402, text: '슬라임 들판', bg: '#14532d', arrow: true });
+    D.push({ type: 'sign', x: 1470, y: 1402, text: '⛰️ 사냥터 25', bg: '#0c4a6e', arrow: true });
     D.push({ type: 'sign', x: 2420, y: 1352, text: '고블린 골목', bg: '#4c1d95', arrow: true });
     D.push({ type: 'sign', x: 1716, y: 1592, text: '환장 보스 아레나', bg: '#7c2d12', arrow: true });
     D.push({ type: 'sign', x: 2886, y: 1478, text: '환장 낚시터', bg: '#0c4a6e', arrow: true });
@@ -287,8 +290,8 @@
     return hit;
   }
 
-  function makeMonster(kind, x, y, hx, hy, extra) {
-    const def = HJ.MONSTERS[kind];
+  function makeMonster(kind, x, y, hx, hy, extra, defOverride) {
+    const def = defOverride || HJ.MONSTERS[kind];
     const m = {
       id: 'm' + (state.monsters.length + 1) + '_' + Math.random().toString(36).slice(2, 6),
       kind: kind, def: def,
@@ -321,6 +324,31 @@
     const ar = HJ.ZONES.arena;
     const boss = makeMonster('boss', ar.x, ar.y - 6, ar.x, ar.y - 6);
     state.monsters.push(boss);
+    spawnHuntMonsters();
+  }
+
+  /* ⛰️ 활성 산 속 사냥터 몬스터 12마리 새로 스폰 (이름·레벨·HP·ATK·EXP·코인 전부 스케일) */
+  function spawnHuntMonsters() {
+    const p = state.player;
+    const hz = HJ.huntZoneOf(state.activeHunt);
+    const tz = HJ.ZONES.slime;
+    state.monsters = state.monsters.filter(function (m) { return !m.hunt; });
+    const def = HJ.huntDef(hz);
+    const rnd = U.mulberry(77123 + hz.id * 131);
+    let placed = 0, tries = 0;
+    while (placed < 12 && tries < 400) {
+      tries++;
+      const a = rnd() * TAU, d = Math.sqrt(rnd()) * 0.82;
+      const x = tz.x + Math.cos(a) * tz.rx * d, y = tz.y + Math.sin(a) * tz.ry * d;
+      if (collides(x, y, 14)) continue;
+      if (p && Math.hypot(x - p.x, y - p.y) < 64) continue;
+      const kind = hz.id % 3 === 1 ? 'slime' : hz.id % 3 === 2 ? 'bugslime' : 'goblin';
+      const m = makeMonster(kind, x, y, x, y, { hunt: true, huntZone: hz.id }, def);
+      m.hunt = true; m.huntZone = hz.id; m.huntName = hz.mob;
+      state.monsters.push(m);
+      placed++;
+    }
+    return placed;
   }
 
   /* =========================================================
@@ -332,7 +360,7 @@
       v: 1, name: p.name, gender: p.gender, style: p.style, job: p.job, lv: p.lv, exp: p.exp, coins: p.coins,
       hp: Math.round(p.hp),
       x: Math.round(p.x), y: Math.round(p.y), facing: p.facing, town: p.town,
-      quest: p.quest, cleared: p.cleared, inv: p.inv, caught: p.caught, gear: p.gear, chips: p.chips,
+      quest: p.quest, mainQuest: p.mainQuest, huntZone: p.huntZone || 1, cleared: p.cleared, inv: p.inv, caught: p.caught, gear: p.gear, chips: p.chips,
       freeMakeover: p.freeMakeover, flags: p.flags, stats: p.stats, createdAt: p.createdAt,
       savedAt: Date.now(),
     };
@@ -352,6 +380,9 @@
     p.y = Number.isFinite(d.y) ? d.y : W.cy + 120;
     p.facing = d.facing < 0 ? -1 : 1;
     p.quest = d.quest && typeof d.quest === 'object' && d.quest.hallId ? d.quest : null;
+    const dmq = d.mainQuest && typeof d.mainQuest === 'object' ? d.mainQuest : {};
+    p.mainQuest = { idx: U.clamp(Math.floor(dmq.idx || 0), 0, HJ.MAIN_QUESTS.length - 1), n: Math.max(0, Math.floor(dmq.n || 0)), ready: !!dmq.ready, visited1: !!dmq.visited1 };
+    p.huntZone = U.clamp(Math.floor(d.huntZone || 1), 1, HJ.HUNT_ZONES.length);
     p.cleared = d.cleared && typeof d.cleared === 'object' ? d.cleared : {};
     p.inv = d.inv && typeof d.inv === 'object' ? d.inv : {};
     p.caught = d.caught && typeof d.caught === 'object' ? d.caught : {};
@@ -396,6 +427,8 @@
     state.fishing.state = 'idle';
     state.talkTarget = null;
     state.moveTarget = null;
+    state.activeHunt = U.clamp(Math.floor(p.huntZone || 1), 1, HJ.HUNT_ZONES.length);
+    spawnHuntMonsters();
     calcStats(false);
   }
 
@@ -507,6 +540,7 @@
       HJ.Audio.play('die');
     }
     onMonsterKilled(m);
+    progressMainQuest(m);
     state.cloudDirty = true;
   }
 
@@ -1142,6 +1176,7 @@
     addExp(hall.reward.exp);
     state.cloudDirty = true;
     save(true);
+    progressMainQuest(null, 'job');
     onJobChanged(job, hall, wasNew);
   }
 
@@ -1323,6 +1358,7 @@
       const e = state.fx[i];
       if (e.layer === 'ground') Art.drawFx(ctx, e, t);
     }
+    drawHuntZoneLabel(ctx, t);
 
     // 5) 깊이 정렬 엔티티
     const vis = [];
@@ -1388,6 +1424,8 @@
             Art.drawNpcMarker(ctx, n, t, '🎣');
           } else if (n.type === 'shop') {
             Art.drawNpcMarker(ctx, n, t, '🏪');
+          } else if (n.type === 'chief') {
+            Art.drawNpcMarker(ctx, n, t, (p.mainQuest && p.mainQuest.ready) ? '?' : '!');
           }
           break;
         }
@@ -1501,6 +1539,29 @@
     g.strokeText('수상한 보따리상', r.x, y + 14);
     g.fillStyle = '#fde047';
     g.fillText('수상한 보따리상', r.x, y + 14);
+    g.restore();
+  }
+
+  function drawHuntZoneLabel(g, t) {
+    const z = HJ.ZONES.slime;
+    if (!inView(z.x, z.y - z.ry, 140)) return;
+    const p = state.player; if (!p) return;
+    const hz = HJ.huntZoneOf(state.activeHunt);
+    const fit = HJ.huntFit(hz, p.lv);
+    const col = fit === 'good' ? '#86efac' : fit === 'warn' ? '#fdba74' : '#fca5a5';
+    const cx = z.x, cy = z.y - z.ry - 34;
+    g.save();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '900 25px ' + Art.HEAVY;
+    g.lineWidth = 6; g.strokeStyle = 'rgba(10,14,26,0.92)';
+    const l1 = '⛰️ #' + hz.id + ' ' + hz.name;
+    g.strokeText(l1, cx, cy);
+    g.fillStyle = col; g.fillText(l1, cx, cy);
+    g.font = '700 15px ' + Art.FONT;
+    g.lineWidth = 4;
+    const l2 = 'Lv.' + hz.lvMin + '~' + hz.lvMax + ' · ' + hz.mob + ' · ' + (fit === 'good' ? '적합' : fit === 'warn' ? '주의' : '고위험');
+    g.strokeText(l2, cx, cy + 25);
+    g.fillStyle = '#e2e8f0'; g.fillText(l2, cx, cy + 25);
     g.restore();
   }
 
@@ -1660,8 +1721,13 @@
     const p = state.player; const q = p.quest; const pill = $('questPill');
     let title, sub, ready = false;
     if (!q) {
-      title = '전직관에게 말을 걸어보세요';
-      sub = '마을 곳곳의 전직소를 찾아가 보자!';
+      const mq = p.mainQuest || { idx: 0, n: 0, ready: false };
+      const mqCount = HJ.MAIN_QUESTS.length - 1;
+      const mqd = HJ.MAIN_QUESTS[Math.min(mq.idx || 0, HJ.MAIN_QUESTS.length - 1)] || HJ.MAIN_QUESTS[0];
+      ready = !!mq.ready;
+      const isLoop = !!mqd.loop;
+      title = (ready ? '🎉 완료! ' : '📜 [이장] ') + mqd.title;
+      sub = ready ? '시작의 마을 이장에게 돌아가 보상 받기!' : (Math.min(mq.n || 0, mqd.count)) + ' / ' + mqd.count + (isLoop ? ' · 무한 심부름' : ' · 메인 퀘스트 ' + ((mq.idx || 0) + 1) + '/' + mqCount) + ' · 시작의 마을 이장';
     } else {
       const hall = HJ.hallOf(q.hallId);
       ready = !!q.ready;
@@ -1738,6 +1804,9 @@
     $('hurtFlash').classList.toggle('on', hurt);
     setText('potionCount', String(potionCount()));
     updateQuestPill();
+    const hzNow = HJ.huntZoneOf(state.activeHunt);
+    const huntTxt = '#' + hzNow.id + ' ' + hzNow.name + ' Lv.' + hzNow.lvMin + '~' + hzNow.lvMax;
+    if (hudCache.huntNow !== huntTxt) { hudCache.huntNow = huntTxt; const hn = $('huntNow'); if (hn) hn.textContent = huntTxt; }
     const auto = $('autoBtn');
     if (hudCache.auto !== state.autoBattle) { hudCache.auto = state.autoBattle; auto.classList.toggle('on', state.autoBattle); auto.textContent = state.autoBattle ? '자동 ON' : '자동 OFF'; }
   }
@@ -1935,6 +2004,7 @@
     else if (npc.type === 'angler') openAngler();
     else if (npc.type === 'shop') openShop('village');
     else if (npc.type === 'bus') openBus();
+    else if (npc.type === 'chief') openChiefDialog();
   }
 
   function openHallDialog(hall) {
@@ -1975,6 +2045,165 @@
       const tin = card.querySelector('#npcTurnIn');
       if (tin) tin.addEventListener('click', function () { closeModal(true); turnInQuest(hall); });
     } });
+  }
+
+  /* =========================================================
+     📜 시작의 마을 이장 — 메인 퀘스트 체인
+     ========================================================= */
+  function ensureMQ() {
+    const p = state.player;
+    if (!p.mainQuest || typeof p.mainQuest !== 'object') p.mainQuest = { idx: 0, n: 0, ready: false, visited1: false };
+    const mq = p.mainQuest;
+    mq.idx = U.clamp(Math.floor(mq.idx || 0), 0, HJ.MAIN_QUESTS.length - 1);
+    mq.n = Math.max(0, Math.floor(mq.n || 0));
+    mq.ready = !!mq.ready;
+    return mq;
+  }
+  function mainQuestCur() {
+    const mq = ensureMQ();
+    return { mq: mq, q: HJ.MAIN_QUESTS[mq.idx] || HJ.MAIN_QUESTS[0] };
+  }
+  function syncMainQuestAuto() {
+    const p = state.player; if (!p) return;
+    const st = mainQuestCur(); const mq = st.mq, q = st.q;
+    if (mq.ready) return;
+    if (q.kind === 'job' && p.job && p.job !== 'baesu') { mq.n = q.count; mq.ready = true; }
+    else if (q.kind === 'fish' && (p.stats.fishCaught || 0) > 0) { mq.n = q.count; mq.ready = true; }
+  }
+  function progressMainQuest(m, ev) {
+    const p = state.player; if (!p) return;
+    syncMainQuestAuto();
+    const st = mainQuestCur(); const mq = st.mq, q = st.q;
+    if (mq.ready) return;
+    let add = 0;
+    if (ev === 'job' && q.kind === 'job') add = 1;
+    else if (ev === 'fish' && q.kind === 'fish') add = 1;
+    else if (m && !m.minion) {
+      if (q.kind === 'killAny') add = 1;
+      else if (q.kind === 'huntAny' && m.hunt) add = 1;
+      else if (q.kind === 'hunt1' && m.hunt && m.huntZone === 1) { mq.visited1 = true; add = 1; }
+    }
+    if (!add) return;
+    mq.n = Math.min(q.count, mq.n + add);
+    if (mq.n >= q.count) {
+      mq.ready = true;
+      HJ.Audio.play('quest');
+      banner('📜 이장 퀘스트 완료!', '<small>시작의 마을 이장에게 돌아가 보상 받기!</small>', 'gold');
+      addFloat(p.x, p.y - 84, '완료! → 시작의 마을 이장', '#fde047', 16);
+    }
+    state.cloudDirty = true;
+    save(true);
+  }
+  function claimMainQuest() {
+    const st = mainQuestCur(); const mq = st.mq, q = st.q;
+    if (!mq.ready) return;
+    const p = state.player;
+    p.coins += q.reward.coins;
+    HJ.Audio.play('quest');
+    toast('🎁 이장 보상: 🪙 ' + U.fmt(q.reward.coins) + ' · +' + U.fmt(q.reward.exp) + ' EXP', 'gold');
+    addFloat(p.x, p.y - 88, '보상 획득!', '#fde047', 18);
+    addFx({ type: 'ring', layer: 'ground', x: p.x, y: p.y, r0: 12, r1: 90, dur: 0.5, color: '#fde047', lw: 5 });
+    if (q.loop) { mq.n = 0; mq.ready = false; }
+    else { mq.idx = Math.min(HJ.MAIN_QUESTS.length - 1, mq.idx + 1); mq.n = 0; mq.ready = false; }
+    addExp(q.reward.exp);
+    state.cloudDirty = true;
+    save(true);
+    syncHud();
+  }
+  function openChiefDialog() {
+    const p = state.player; if (!p) return;
+    syncMainQuestAuto();
+    const st = mainQuestCur(); const mq = st.mq, q = st.q;
+    const alias = HJ.distortName(p.name, (mq.idx || 0) + (mq.ready ? 1 : 0));
+    const lines = [
+      '어허, ' + alias + '! 드디어 왔구나! 내가 이 마을 이장이오. 자네 이름... ' + alias + '라 했지? 음, 정감 가는 이름이군!',
+      '여어, ' + alias + '! 오늘도 산이 자네를 부르는구먼. ' + alias + ' 말야, 내 말 좀 들어보게.',
+      '아이고, ' + alias + ' 왔나! 자네 이름은 볼 때마다 새로워. ' + alias + '... 참 환장하는 이름이지!',
+      '자, ' + alias + '! ' + (p.name !== alias ? '원래 이름은 ' + U.esc(p.name) + '라던가? 뭐, ' + alias + '가 더 정답지!' : '이장이 보기에 자네는 오늘도 환장 각이야!'),
+    ];
+    const line = lines[(mq.idx || 0) % lines.length];
+    const pct = Math.round(Math.min(1, (mq.n || 0) / q.count) * 100);
+    const cleared = mq.idx >= HJ.MAIN_QUESTS.length - 1 ? '🎉 메인 퀘스트 5단계 완주! 이제는 무한 심부름만 남았소.' : '메인 퀘스트 ' + (mq.idx + 1) + ' / ' + (HJ.MAIN_QUESTS.length - 1) + '단계';
+    let box;
+    if (mq.ready) {
+      box = '<div class="quest-box"><b>✅ 완료! ' + U.esc(q.title) + '</b><br>보상: <span style="color:#86efac">' + U.fmt(q.reward.exp) + ' EXP · 🪙 ' + U.fmt(q.reward.coins) + '</span></div>';
+    } else {
+      box = '<div class="quest-box"><b>📜 ' + U.esc(q.title) + '</b><br>' + U.esc(q.desc) + ' (' + Math.min(mq.n, q.count) + ' / ' + q.count + ')' +
+        '<div class="q-progress"><i style="width:' + pct + '%"></i></div>' +
+        '<span style="color:#86efac">보상: ' + U.fmt(q.reward.exp) + ' EXP · 🪙 ' + U.fmt(q.reward.coins) + '</span></div>';
+    }
+    let actions = mq.ready
+      ? '<button class="btn sec" data-close>잠깐만</button><button class="btn pink" id="chiefClaim">🎁 보상 받기!</button>'
+      : '<button class="btn sec" data-close>알겠소!</button><button class="btn blue" id="chiefHunt">⛰️ 사냥터 25 보기</button>';
+    const html = mHead('📜', '시작의 마을 이장', '환장 광장 · ' + cleared + ' · 현재 Lv.' + p.lv) +
+      '<div class="npc-top"><div class="npc-face">📜</div><div><div class="npc-name">시작의 마을 이장</div><div class="npc-hall">환장 광장 · 메인 퀘스트 ' + (mq.idx + 1 <= HJ.MAIN_QUESTS.length - 1 ? (mq.idx + 1) + '/' + (HJ.MAIN_QUESTS.length - 1) : '무한 심부름') + '</div></div></div>' +
+      '<div class="bubble">"' + line + '"</div>' + box +
+      '<div class="m-actions">' + actions + '</div>';
+    openModal(html, { kind: 'chief', onMount: function (card) {
+      const cl = card.querySelector('#chiefClaim');
+      if (cl) cl.addEventListener('click', function () { claimMainQuest(); openChiefDialog(); });
+      const hu = card.querySelector('#chiefHunt');
+      if (hu) hu.addEventListener('click', function () { openHuntZones(); });
+    } });
+  }
+
+  /* =========================================================
+     ⛰️ 산 속 사냥터 25 — 목록 · 입장
+     ========================================================= */
+  function openHuntZones() {
+    const p = state.player; if (!p) return;
+    HJ.Audio.play('open');
+    const cur = state.activeHunt;
+    let rows = '';
+    HJ.HUNT_ZONES.forEach(function (z) {
+      const fit = HJ.huntFit(z, p.lv);
+      const fitTxt = fit === 'good' ? '적합' : fit === 'warn' ? '주의' : '고위험';
+      const isCur = z.id === cur;
+      const def = HJ.huntDef(z);
+      rows += '<div class="hunt-row' + (isCur ? ' cur' : '') + '">' +
+        '<span class="hunt-no">' + z.id + '</span>' +
+        '<span class="hunt-info"><b>' + z.icon + ' ' + U.esc(z.name) + (isCur ? ' <span class="hunt-cur-tag">사냥 중</span>' : '') + '</b>' +
+        '<small>' + U.esc(z.mob) + ' · HP ' + U.fmt(def.hp) + ' · EXP ' + U.fmt(def.exp) + ' · 🪙 ' + U.fmt(def.coins) + '</small></span>' +
+        '<span class="hunt-lv ' + fit + '">Lv.' + z.lvMin + '~' + z.lvMax + ' · ' + fitTxt + '</span>' +
+        '<button class="btn ' + (isCur ? 'sec' : 'green') + ' sm hunt-go" data-hunt="' + z.id + '">' + (isCur ? '재입장' : '입장') + '</button>' +
+        '</div>';
+    });
+    const hz = HJ.huntZoneOf(cur);
+    const fitCur = HJ.huntFit(hz, p.lv);
+    const fitCurTxt = fitCur === 'good' ? '적합' : fitCur === 'warn' ? '주의' : '고위험';
+    const html = mHead('⛰️', '사냥터 25', '산 속 사냥터 25군데 · Lv.1~6 → Lv.95~100 · 현재 Lv.' + p.lv) +
+      '<div class="hunt-head"><span>지금 사냥 중: <b>#' + hz.id + ' ' + U.esc(hz.name) + '</b> (Lv.' + hz.lvMin + '~' + hz.lvMax + ')</span><span class="hunt-lv ' + fitCur + '">' + fitCurTxt + '</span></div>' +
+      '<div class="note">입장하면 몬스터 이름·레벨·HP·공격력·EXP·코인이 전부 바뀌고 새 몬스터 12마리가 즉시 출현합니다! 색: 초록=적합 · 주황=주의 · 빨강=고위험</div>' +
+      '<div class="hunt-list">' + rows + '</div>' +
+      '<div class="m-actions"><button class="btn sec" data-close>닫기</button></div>';
+    openModal(html, { kind: 'hunt', onMount: function (card) {
+      card.querySelectorAll('[data-hunt]').forEach(function (b) {
+        b.addEventListener('click', function () { enterHuntZone(Number(b.dataset.hunt)); });
+      });
+    } });
+  }
+  function enterHuntZone(id) {
+    const p = state.player; if (!p) return;
+    const z = HJ.huntZoneOf(id);
+    state.activeHunt = z.id;
+    p.huntZone = z.id;
+    const mq = ensureMQ();
+    if (z.id === 1) mq.visited1 = true;
+    const placed = spawnHuntMonsters();
+    const tz = HJ.ZONES.slime;
+    p.x = tz.x; p.y = tz.y + tz.ry * 0.68;
+    state.camera.x = p.x; state.camera.y = p.y - 24;
+    state.moveTarget = null; state.talkTarget = null;
+    state.fishing.state = 'idle';
+    closeModal(true);
+    HJ.Audio.play('quest');
+    banner('⛰️ #' + z.id + ' ' + z.name, '<small>Lv.' + z.lvMin + '~' + z.lvMax + ' · ' + U.esc(z.mob) + ' ' + placed + '마리 출현!</small>', 'blue');
+    toast('⛰️ #' + z.id + ' ' + z.name + ' 입장! (Lv.' + z.lvMin + '~' + z.lvMax + ')', 'good');
+    addFx({ type: 'ring', layer: 'ground', x: p.x, y: p.y, r0: 16, r1: 150, dur: 0.55, color: '#7dd3fc', lw: 7 });
+    addFx({ type: 'pillar', layer: 'air', x: p.x, y: p.y, color: 'rgba(125,211,252,0.8)', w: 30, dur: 0.7 });
+    state.cloudDirty = true;
+    save(true);
+    syncHud();
   }
 
   function onJobChanged(job, hall, wasNew) {
@@ -2689,6 +2918,7 @@
       addChat({ sys: true, text: st });
     }
     state.cloudDirty = true; save(true);
+    progressMainQuest(null, 'fish');
   }
   function openAngler() {
     const p = state.player;
@@ -2827,6 +3057,7 @@
         else if (n.type === 'angler') { icon = '🎣'; text = '낚시꾼 김씨 — 낚시 도감'; }
         else if (n.type === 'shop') { icon = '🏪'; text = '만물상 사장 — 사고팔기'; }
         else if (n.type === 'bus') { icon = '🚌'; text = '김기사 — 환장 순환 버스'; }
+        else if (n.type === 'chief') { icon = '📜'; text = '시작의 마을 이장 — 메인 퀘스트'; }
       } else if (near.kind === 'tnpc') { icon = '💬'; text = near.ref.name + ' (' + near.ref.job + ')'; }
     }
     if (!show) { if (!btn.hidden) btn.hidden = true; return; }
@@ -3180,6 +3411,12 @@
     tap('btnRank', function () { HJ.Audio.play('open'); openRank(); });
     tap('btnSettings', function () { HJ.Audio.play('open'); openSettings(); });
     tap('btnChat', function () { toggleChat(); });
+    tap('huntPill', function () { openHuntZones(); });
+    tap('questPill', function () {
+      const p = state.player; if (!p) return;
+      if (p.quest && p.quest.hallId) { const hall = HJ.hallOf(p.quest.hallId); if (hall) { HJ.Audio.play('open'); openHallDialog(hall); return; } }
+      HJ.Audio.play('open'); openChiefDialog();
+    });
     tap('chatToggle', function () { toggleChat(); });
     $('chatForm').addEventListener('submit', onChatSubmit);
     window.addEventListener('resize', resize);
@@ -3226,6 +3463,7 @@
     give: function (id, n) { state.player.inv[id] = (state.player.inv[id] || 0) + (n || 1); },
     killNear: function (r, n) { const ms = nearestMonsters(state.player.x, state.player.y, r || 600, n || 99); ms.forEach(function (m) { damageMonster(m, 99999, { crit: false }); }); return ms.length; },
     openShop: openShop, openBag: openBag, openBeauty: openBeauty, openBus: openBus, openAngler: openAngler, openCodex: openCodex, openRank: openRank, openSettings: openSettings,
+    openHuntZones: openHuntZones, enterHuntZone: enterHuntZone, openChiefDialog: openChiefDialog, claimMainQuest: claimMainQuest, spawnHuntMonsters: spawnHuntMonsters,
     startFishing: startFishing, fishingAction: fishingAction,
     closeModal: closeModal,
     onSpace: onSpace, interact_: interact,
